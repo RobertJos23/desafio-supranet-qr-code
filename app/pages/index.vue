@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import type { QrCodeHistoryItem, QrCodeOptions } from '#shared/types/qrcode'
+import type { QrCodeHistoryItem, QrCodeOptions, QrCodePreferences } from '#shared/types/qrcode'
 import { DEFAULT_QR_CODE_OPTIONS } from '#shared/utils/qrcode'
 
 const route = useRoute()
 const router = useRouter()
 const history = useQrHistoryStore()
+const preferences = useQrPreferencesStore()
 const toast = useToast()
 const { status, result, errorMessage, isLoading, generate } = useQrCodeGenerator()
 
@@ -19,7 +20,11 @@ const previewSection = ref<HTMLElement | null>(null)
 let lastAttempt: (() => Promise<void>) | null = null
 
 onMounted(() => {
-  if (!sharedQrCode) return
+  if (!sharedQrCode) {
+    // Sem link, o formulário começa com as configurações que a pessoa salvou como padrão
+    if (preferences.saved) formOptions.value = { ...formOptions.value, ...preferences.saved }
+    return
+  }
 
   if (sharedQrCode.valid) handleOpenShared(sharedQrCode.options)
   else toast.show('O link aberto tem configurações inválidas, então o QR Code não foi gerado.', 'error')
@@ -76,6 +81,23 @@ async function handleShare() {
   }
 }
 
+/** Salva as configurações do formulário como padrão para as próximas visitas. */
+function handleSaveDefaults(settings: QrCodePreferences) {
+  if (preferences.save(settings)) {
+    toast.show('Configurações salvas. O formulário vai abrir assim da próxima vez.', 'success')
+  }
+  else {
+    toast.show('Não foi possível salvar as configurações neste navegador.', 'error')
+  }
+}
+
+/** Volta o padrão e o formulário para as configurações de fábrica. O conteúdo digitado continua. */
+function handleResetDefaults() {
+  preferences.reset()
+  formOptions.value = { ...formOptions.value, ...FACTORY_PREFERENCES }
+  toast.show('O formulário voltou às configurações originais.', 'info')
+}
+
 /** Remove um item do histórico. */
 function handleRemoveHistory(id: string) {
   history.remove(id)
@@ -118,7 +140,14 @@ function scrollToPreview() {
         <h2 id="form-title" class="card__title">
           Conteúdo e configurações
         </h2>
-        <QrCodeForm v-model="formOptions" :loading="isLoading" @submit="handleGenerate" />
+        <QrCodeForm
+          v-model="formOptions"
+          :loading="isLoading"
+          :has-custom-defaults="preferences.saved !== null"
+          @submit="handleGenerate"
+          @save-defaults="handleSaveDefaults"
+          @reset-defaults="handleResetDefaults"
+        />
       </section>
 
       <section

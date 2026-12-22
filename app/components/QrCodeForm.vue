@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import type { QrCodeErrorCorrection, QrCodeFormat, QrCodeOptions } from '#shared/types/qrcode'
+import type {
+  QrCodeErrorCorrection,
+  QrCodeFormat,
+  QrCodeOptions,
+  QrCodePreferences,
+  QrCodeValidationError
+} from '#shared/types/qrcode'
 import { QR_CODE_LIMITS, QR_CODE_SIZE_PRESETS, validateQrCodeOptions } from '#shared/utils/qrcode'
 import type { QrCodeTemplateId, TemplateFieldErrors, TemplateFieldId } from '~/utils/qrcode-templates'
 
@@ -7,10 +13,14 @@ const options = defineModel<QrCodeOptions>({ required: true })
 
 defineProps<{
   loading?: boolean
+  /** Se a pessoa já salvou configurações próprias, aparece a opção de voltar às de fábrica. */
+  hasCustomDefaults?: boolean
 }>()
 
 const emit = defineEmits<{
-  submit: [options: QrCodeOptions]
+  'submit': [options: QrCodeOptions]
+  'save-defaults': [preferences: QrCodePreferences]
+  'reset-defaults': []
 }>()
 
 const FIELD_IDS: Record<keyof QrCodeOptions, string> = {
@@ -136,21 +146,48 @@ function handleSubmit() {
 
   templateErrors.value = fieldErrors
   if (firstTemplateField || !result.valid) {
-    const errorsByField: Partial<Record<keyof QrCodeOptions, string>> = {}
-    for (const error of optionErrors) {
-      errorsByField[error.field] ??= error.message
-    }
-    errors.value = errorsByField
-
+    showOptionErrors(optionErrors)
     const firstOptionField = optionErrors[0]?.field
-    const focusId = firstTemplateField
-      ?? (firstOptionField === 'data' ? CONTENT_FIELD_IDS[template.value] : firstOptionField && FIELD_IDS[firstOptionField])
-    if (focusId) document.getElementById(focusId)?.focus()
+    focusElement(firstTemplateField ?? (firstOptionField && fieldElementId(firstOptionField)))
     return
   }
 
   errors.value = {}
   emit('submit', result.options)
+}
+
+/** Salva tamanho, formato, cores e correção como padrão. O conteúdo não entra, então ele não é validado aqui. */
+function handleSaveDefaults() {
+  const result = validateQrCodeOptions(options.value)
+  const settingErrors = result.valid ? [] : result.errors.filter(error => error.field !== 'data')
+
+  const firstError = settingErrors[0]
+  if (firstError) {
+    showOptionErrors(settingErrors)
+    focusElement(fieldElementId(firstError.field))
+    return
+  }
+
+  emit('save-defaults', pickPreferences(options.value))
+}
+
+/** Mostra os erros ao lado de cada campo (só o primeiro de cada um). */
+function showOptionErrors(list: QrCodeValidationError[]) {
+  const errorsByField: Partial<Record<keyof QrCodeOptions, string>> = {}
+  for (const error of list) {
+    errorsByField[error.field] ??= error.message
+  }
+  errors.value = errorsByField
+}
+
+/** Id do input de um campo. O do conteúdo depende do template aberto. */
+function fieldElementId(field: keyof QrCodeOptions): string {
+  return field === 'data' ? CONTENT_FIELD_IDS[template.value] : FIELD_IDS[field]
+}
+
+/** Dá foco no campo com erro, para a pessoa já poder corrigir. */
+function focusElement(id: string | undefined) {
+  if (id) document.getElementById(id)?.focus()
 }
 </script>
 
@@ -296,6 +333,23 @@ function handleSubmit() {
       </div>
     </div>
 
+    <div class="qr-form__defaults">
+      <button type="button" class="qr-form__link" @click="handleSaveDefaults">
+        Salvar estas configurações como padrão
+      </button>
+      <!-- As preferências vêm do localStorage, então este botão só existe no navegador -->
+      <ClientOnly>
+        <button
+          v-if="hasCustomDefaults"
+          type="button"
+          class="qr-form__link"
+          @click="emit('reset-defaults')"
+        >
+          Voltar ao padrão original
+        </button>
+      </ClientOnly>
+    </div>
+
     <button
       type="submit"
       class="button button--primary qr-form__submit"
@@ -333,6 +387,31 @@ function handleSubmit() {
 .qr-form__submit {
   min-height: 2.875rem;
   font-size: 1rem;
+}
+
+.qr-form__defaults {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-top: -0.25rem;
+}
+
+.qr-form__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: text-decoration-color 0.15s;
+}
+
+.qr-form__link:hover {
+  text-decoration-color: currentcolor;
 }
 
 .qr-form__help {

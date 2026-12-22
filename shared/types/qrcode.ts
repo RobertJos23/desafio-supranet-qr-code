@@ -18,6 +18,9 @@ export interface QrCodeOptions {
   ecc: QrCodeErrorCorrection
 }
 
+/** Configurações que a pessoa pode salvar como padrão do formulário: tudo menos o conteúdo. */
+export type QrCodePreferences = Omit<QrCodeOptions, 'data'>
+
 /** QR Code salvo no histórico. Guarda só as opções; a imagem é sempre pedida de novo à API. */
 export interface QrCodeHistoryItem {
   id: string
