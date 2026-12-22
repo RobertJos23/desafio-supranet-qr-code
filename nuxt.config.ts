@@ -25,7 +25,16 @@ export default defineNuxtConfig({
     }
   },
 
+  // Só no servidor. Dá para sobrescrever com NUXT_GOQR_API_URL e NUXT_GOQR_TIMEOUT (ms)
+  runtimeConfig: {
+    goqr: {
+      apiUrl: 'https://api.qrserver.com/v1/create-qr-code/',
+      timeout: 10000
+    }
+  },
+
+  // Gera o servidor de produção usando a API nativa do Bun (Bun.serve)
   nitro: {
-    preset: 'node-server'
+    preset: 'bun'
   }
 })
