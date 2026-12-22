@@ -1,4 +1,5 @@
 import type { QrCodeFormat, QrCodeOptions } from '#shared/types/qrcode'
+import { describeQrCodeContent } from './qrcode-templates'
 
 const FILE_EXTENSIONS: Record<QrCodeFormat, string> = {
   png: 'png',
@@ -24,9 +25,12 @@ export function buildQrCodeApiPath(options: QrCodeOptions): string {
   return `/api/qrcode?${toQrCodeSearchParams(options).toString()}`
 }
 
-/** Sugere um nome de arquivo para o download a partir do conteúdo, ex.: qrcode-supranet-com-br-300px.png */
+/**
+ * Sugere um nome de arquivo para o download a partir do conteúdo, ex.: qrcode-supranet-com-br-300px.png
+ * Wi-Fi e contato usam a descrição (qrcode-wi-fi-escritorio-300px.png), para a senha não ir no nome.
+ */
 export function buildQrCodeFileName(options: QrCodeOptions): string {
-  const slug = options.data
+  const slug = describeQrCodeContent(options.data)
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()

@@ -19,6 +19,9 @@ const thumbnailFailed = ref(false)
 /** Miniatura pedida ao proxy em tamanho pequeno, com as mesmas cores e formato do original. */
 const thumbnailUrl = computed(() => buildQrCodeApiPath({ ...props.item.options, size: THUMBNAIL_SIZE }))
 
+/** Conteúdo para exibir: Wi-Fi e contato aparecem pela descrição, não pelo texto técnico. */
+const contentLabel = computed(() => describeQrCodeContent(props.item.options.data))
+
 /** Data de criação formatada, ex.: 22/12/2026, 14:35 */
 const createdAtLabel = computed(() => dateFormatter.format(new Date(props.item.createdAt)))
 </script>
@@ -29,7 +32,7 @@ const createdAtLabel = computed(() => dateFormatter.format(new Date(props.item.c
       type="button"
       class="history-card__main"
       :aria-current="selected ? 'true' : undefined"
-      :title="`Carregar: ${item.options.data}`"
+      :title="`Carregar: ${contentLabel}`"
       @click="$emit('select')"
     >
       <span class="history-card__thumb">
@@ -46,7 +49,7 @@ const createdAtLabel = computed(() => dateFormatter.format(new Date(props.item.c
         <span v-else class="history-card__thumb-fallback" aria-hidden="true">QR</span>
       </span>
       <span class="history-card__info">
-        <span class="history-card__data">{{ item.options.data }}</span>
+        <span class="history-card__data">{{ contentLabel }}</span>
         <span class="history-card__meta">
           {{ item.options.size }} px · {{ item.options.format.toUpperCase() }}
         </span>

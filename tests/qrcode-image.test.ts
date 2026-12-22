@@ -56,4 +56,9 @@ describe('buildQrCodeFileName', () => {
   test('conteúdo sem letras nem números gera um nome genérico', () => {
     expect(buildQrCodeFileName({ ...options, data: '???' })).toBe('qrcode-300px.png')
   })
+
+  test('Wi-Fi e contato usam a descrição, sem a senha da rede', () => {
+    expect(buildQrCodeFileName({ ...options, data: 'WIFI:T:WPA;S:Escritório;P:senha1234;;' })).toBe('qrcode-wi-fi-escritorio-300px.png')
+    expect(buildQrCodeFileName({ ...options, data: 'BEGIN:VCARD\nVERSION:3.0\nFN:Maria Souza\nEND:VCARD' })).toBe('qrcode-contato-maria-souza-300px.png')
+  })
 })

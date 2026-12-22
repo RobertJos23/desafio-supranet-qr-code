@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { QrCodeErrorCorrection, QrCodeFormat, QrCodeOptions } from '#shared/types/qrcode'
 import { QR_CODE_LIMITS, QR_CODE_SIZE_PRESETS, validateQrCodeOptions } from '#shared/utils/qrcode'
+import type { QrCodeTemplateId, TemplateFieldErrors, TemplateFieldId } from '~/utils/qrcode-templates'
 
 const options = defineModel<QrCodeOptions>({ required: true })
 
@@ -21,6 +22,21 @@ const FIELD_IDS: Record<keyof QrCodeOptions, string> = {
   ecc: 'qr-ecc'
 }
 
+/** Primeiro campo de cada template, que recebe o foco quando o erro é no conteúdo como um todo. */
+const CONTENT_FIELD_IDS: Record<QrCodeTemplateId, string> = {
+  text: 'qr-data',
+  url: 'qr-url',
+  wifi: 'qr-wifi-ssid',
+  contact: 'qr-contact-name'
+}
+
+const TEMPLATE_HINTS: Record<QrCodeTemplateId, string> = {
+  text: 'URL, texto, telefone, e-mail... o que você quiser codificar.',
+  url: 'Se faltar o http:// ou https://, o https:// entra sozinho.',
+  wifi: 'Quem ler com a câmera do celular entra na rede sem digitar a senha.',
+  contact: 'Quem ler com a câmera do celular pode salvar o contato na agenda.'
+}
+
 const formatOptions: { value: QrCodeFormat, label: string }[] = [
   { value: 'png', label: 'PNG' },
   { value: 'svg', label: 'SVG (vetorial)' },
@@ -36,6 +52,7 @@ const eccOptions: { value: QrCodeErrorCorrection, label: string }[] = [
 ]
 
 const errors = ref<Partial<Record<keyof QrCodeOptions, string>>>({})
+const templateErrors = ref<TemplateFieldErrors>({})
 
 /**
  * Erro que também deixa de valer quando outro campo muda: o de cores iguais fica na cor do QR Code
@@ -44,16 +61,6 @@ const errors = ref<Partial<Record<keyof QrCodeOptions, string>>>({})
 const RELATED_ERRORS: Partial<Record<keyof QrCodeOptions, keyof QrCodeOptions>> = {
   bgColor: 'color',
   ecc: 'data'
-}
-
-/** Cria um computed de leitura e escrita para um campo das opções, usado no v-model dos inputs. */
-function modelField<K extends keyof QrCodeOptions>(field: K) {
-  return computed<QrCodeOptions[K]>({
-    get: () => options.value[field],
-    set: (value) => {
-      options.value = { ...options.value, [field]: value }
-    }
-  })
 }
 
 // Quando um campo muda, seja digitado ou preenchido de fora (ex.: item do histórico), o erro dele sai da tela
@@ -72,28 +79,73 @@ watch(options, (current, previous) => {
   errors.value = remaining
 })
 
-const data = modelField('data')
-const size = modelField('size')
-const color = modelField('color')
-const bgColor = modelField('bgColor')
-const format = modelField('format')
-const ecc = modelField('ecc')
+const size = useModelField(options, 'size')
+const color = useModelField(options, 'color')
+const bgColor = useModelField(options, 'bgColor')
+const format = useModelField(options, 'format')
+const ecc = useModelField(options, 'ecc')
 
 const charactersLeft = computed(() => QR_CODE_LIMITS.maxDataLength - options.value.data.length)
 
+/*
+ * Templates: o conteúdo do QR Code (options.data) é sempre montado a partir do template escolhido.
+ * Se o conteúdo mudar por fora (item do histórico ou link compartilhado), ele não bate com o
+ * template, então o formulário volta para "Texto" mostrando o conteúdo como ele é.
+ */
+const template = ref<QrCodeTemplateId>('text')
+const templateValues = ref(createTemplateValues(options.value.data))
+const templatePayload = computed(() => buildTemplatePayload(template.value, templateValues.value))
+
+watch(templatePayload, (payload) => {
+  if (payload !== options.value.data) options.value = { ...options.value, data: payload }
+})
+
+watch(() => options.value.data, (data) => {
+  if (data === templatePayload.value) return
+  template.value = 'text'
+  templateValues.value.text = data
+})
+
+watch(template, () => {
+  templateErrors.value = {}
+})
+
+// O erro de um campo do template some assim que ele fica certo, sem mostrar erros novos enquanto a pessoa digita
+watch(templateValues, (values) => {
+  const shown = Object.keys(templateErrors.value) as TemplateFieldId[]
+  if (!shown.length) return
+
+  const current = validateTemplateFields(template.value, values)
+  const next: TemplateFieldErrors = {}
+  for (const field of shown) {
+    if (current[field]) next[field] = current[field]
+  }
+  templateErrors.value = next
+}, { deep: true })
+
 /** Valida os campos e, se estiver tudo certo, emite as opções já normalizadas. */
 function handleSubmit() {
+  const fieldErrors = validateTemplateFields(template.value, templateValues.value)
+  const firstTemplateField = Object.keys(fieldErrors)[0] as TemplateFieldId | undefined
   const result = validateQrCodeOptions(options.value)
 
-  if (!result.valid) {
-    const fieldErrors: Partial<Record<keyof QrCodeOptions, string>> = {}
-    for (const error of result.errors) {
-      fieldErrors[error.field] ??= error.message
-    }
-    errors.value = fieldErrors
+  // Com erro num campo do template, o aviso de conteúdo vazio repetiria a mesma coisa
+  const optionErrors = result.valid
+    ? []
+    : result.errors.filter(error => !(firstTemplateField && error.field === 'data'))
 
-    const firstField = result.errors[0]?.field
-    if (firstField) document.getElementById(FIELD_IDS[firstField])?.focus()
+  templateErrors.value = fieldErrors
+  if (firstTemplateField || !result.valid) {
+    const errorsByField: Partial<Record<keyof QrCodeOptions, string>> = {}
+    for (const error of optionErrors) {
+      errorsByField[error.field] ??= error.message
+    }
+    errors.value = errorsByField
+
+    const firstOptionField = optionErrors[0]?.field
+    const focusId = firstTemplateField
+      ?? (firstOptionField === 'data' ? CONTENT_FIELD_IDS[template.value] : firstOptionField && FIELD_IDS[firstOptionField])
+    if (focusId) document.getElementById(focusId)?.focus()
     return
   }
 
@@ -104,26 +156,70 @@ function handleSubmit() {
 
 <template>
   <form class="qr-form" novalidate @submit.prevent="handleSubmit">
-    <div class="field">
-      <label :for="FIELD_IDS.data" class="field__label">Conteúdo</label>
-      <textarea
-        :id="FIELD_IDS.data"
-        v-model="data"
-        class="field__control field__control--textarea"
-        rows="4"
-        :maxlength="QR_CODE_LIMITS.maxDataLength"
-        placeholder="Cole uma URL ou digite um texto. Ex.: https://www.exemplo.com.br"
-        :aria-invalid="errors.data ? 'true' : undefined"
-        aria-describedby="qr-data-help"
-      />
-      <div id="qr-data-help" class="field__help">
-        <p v-if="errors.data" class="field__error">
+    <fieldset class="templates">
+      <legend class="field__label templates__legend">
+        Tipo de conteúdo
+      </legend>
+      <div class="templates__options">
+        <label v-for="item in QR_CODE_TEMPLATES" :key="item.id" class="templates__option">
+          <input
+            v-model="template"
+            type="radio"
+            name="qr-template"
+            :value="item.id"
+            class="templates__input"
+          >
+          <span class="templates__label">{{ item.label }}</span>
+        </label>
+      </div>
+    </fieldset>
+
+    <div class="qr-form__content">
+      <div v-if="template === 'text'" class="field">
+        <label :for="FIELD_IDS.data" class="field__label">Conteúdo</label>
+        <textarea
+          :id="FIELD_IDS.data"
+          v-model="templateValues.text"
+          class="field__control field__control--textarea"
+          rows="4"
+          :maxlength="QR_CODE_LIMITS.maxDataLength"
+          placeholder="Cole uma URL ou digite um texto. Ex.: https://www.exemplo.com.br"
+          :aria-invalid="errors.data ? 'true' : undefined"
+          aria-describedby="qr-data-help"
+        />
+      </div>
+
+      <div v-else-if="template === 'url'" class="field">
+        <label for="qr-url" class="field__label">Endereço do site</label>
+        <input
+          id="qr-url"
+          v-model="templateValues.url"
+          type="url"
+          class="field__control"
+          inputmode="url"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Ex.: www.supranet.com.br"
+          :aria-invalid="templateErrors['qr-url'] || errors.data ? 'true' : undefined"
+          aria-describedby="qr-data-help"
+        >
+      </div>
+
+      <QrCodeWifiFields v-else-if="template === 'wifi'" v-model="templateValues.wifi" :errors="templateErrors" />
+
+      <QrCodeContactFields v-else v-model="templateValues.contact" :errors="templateErrors" />
+
+      <div id="qr-data-help" class="qr-form__help">
+        <p v-if="templateErrors['qr-url']" class="field__error">
+          {{ templateErrors['qr-url'] }}
+        </p>
+        <p v-else-if="errors.data" class="field__error">
           {{ errors.data }}
         </p>
         <p v-else class="field__hint">
-          URL, texto, telefone, e-mail... o que você quiser codificar.
+          {{ TEMPLATE_HINTS[template] }}
         </p>
-        <span class="field__counter" :class="{ 'field__counter--low': charactersLeft <= 50 }">
+        <span class="qr-form__counter" :class="{ 'qr-form__counter--low': charactersLeft <= 50 }">
           {{ options.data.length }}/{{ QR_CODE_LIMITS.maxDataLength }}
         </span>
       </div>
@@ -218,6 +314,12 @@ function handleSubmit() {
   gap: 1.25rem;
 }
 
+.qr-form__content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
 .qr-form__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -233,66 +335,83 @@ function handleSubmit() {
   font-size: 1rem;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.field__label {
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.field__control {
-  width: 100%;
-  min-height: 2.5rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
-.field__control:focus-visible {
-  border-color: var(--color-primary);
-}
-
-.field__control--textarea {
-  min-height: 6.5rem;
-  resize: vertical;
-}
-
-.field__control[aria-invalid='true'] {
-  border-color: var(--color-danger);
-}
-
-.field__help {
+.qr-form__help {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
 }
 
-.field__hint {
-  color: var(--color-text-muted);
-  font-size: 0.8125rem;
-}
-
-.field__error {
-  color: var(--color-danger);
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-
-.field__counter {
+.qr-form__counter {
   flex-shrink: 0;
+  margin-left: auto;
   color: var(--color-text-muted);
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 
-.field__counter--low {
+.qr-form__counter--low {
   color: var(--color-danger);
+}
+
+/* Escolha do tipo de conteúdo: radios com cara de abas */
+.templates {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.templates__legend {
+  padding: 0;
+  margin-bottom: 0.375rem;
+}
+
+.templates__options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+
+.templates__option {
+  position: relative;
+}
+
+.templates__input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.templates__label {
+  display: block;
+  padding: 0.4rem 0.25rem;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: center;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.templates__input:checked + .templates__label {
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 15%);
+}
+
+.templates__input:focus-visible + .templates__label {
+  outline: 3px solid color-mix(in srgb, var(--color-primary) 45%, transparent);
+  outline-offset: 1px;
 }
 
 .color-field {

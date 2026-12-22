@@ -159,6 +159,73 @@ a {
   background: var(--color-primary-hover);
 }
 
+/* Campos de formulário, usados no formulário principal e nos campos dos templates */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.field__label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.field__control {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.field__control:focus-visible {
+  border-color: var(--color-primary);
+}
+
+.field__control:disabled {
+  background: var(--color-surface-muted);
+  cursor: not-allowed;
+}
+
+.field__control--textarea {
+  min-height: 6.5rem;
+  resize: vertical;
+}
+
+.field__control[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.field__hint {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.field__error {
+  color: var(--color-danger);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+/* Grade de 2 colunas dos campos de Wi-Fi e contato, que vira 1 coluna no celular */
+.template-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.template-fields__full {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 480px) {
+  .template-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
 .spinner {
   display: inline-block;
   flex-shrink: 0;

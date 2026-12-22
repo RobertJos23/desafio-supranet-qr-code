@@ -25,10 +25,13 @@ const MAX_DISPLAY_SIZE = 320
 /** Tamanho de exibição: o tamanho real da imagem, limitado para caber no card. */
 const displaySize = computed(() => Math.min(props.result?.options.size ?? MAX_DISPLAY_SIZE, MAX_DISPLAY_SIZE))
 
+/** Conteúdo para exibir: Wi-Fi e contato aparecem pela descrição, não pelo texto técnico. */
+const contentLabel = computed(() => describeQrCodeContent(props.result?.options.data ?? ''))
+
 /** Texto alternativo da imagem, com o conteúdo resumido quando for muito longo. */
 const altText = computed(() => {
-  const data = props.result?.options.data ?? ''
-  return `QR Code com o conteúdo: ${data.length > 120 ? `${data.slice(0, 120)}...` : data}`
+  const label = contentLabel.value
+  return `QR Code com o conteúdo: ${label.length > 120 ? `${label.slice(0, 120)}...` : label}`
 })
 </script>
 
@@ -61,8 +64,8 @@ const altText = computed(() => {
             <span class="spinner spinner--large" aria-hidden="true" />
           </span>
         </div>
-        <figcaption class="preview__caption" :title="result.options.data">
-          {{ result.options.data }}
+        <figcaption class="preview__caption" :title="contentLabel">
+          {{ contentLabel }}
         </figcaption>
       </figure>
 

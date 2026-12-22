@@ -2,7 +2,7 @@
 
 Gerador de QR Codes feito com Nuxt 4, TypeScript e Bun para o teste técnico da Supranet. As imagens vêm da API pública do [goQR.me](https://goqr.me/api/). O enunciado está em [instrucoes.md](instrucoes.md).
 
-Dá para digitar um texto ou URL, escolher tamanho, cor do QR Code, cor de fundo, formato e nível de correção de erro, ver o resultado e baixar a imagem. Os últimos 10 QR Codes ficam num histórico salvo no navegador, e o botão "Copiar link" gera um endereço que abre o app já com o mesmo QR Code.
+Dá para digitar um texto ou usar um dos templates (URL, Wi-Fi ou contato), escolher tamanho, cor do QR Code, cor de fundo, formato e nível de correção de erro, ver o resultado e baixar a imagem. Os últimos 10 QR Codes ficam num histórico salvo no navegador, e o botão "Copiar link" gera um endereço que abre o app já com o mesmo QR Code.
 
 ## Como rodar com Docker
 
@@ -66,13 +66,14 @@ Ou, só com Docker, `docker compose up`. Ele usa o estágio `dev` do Dockerfile,
 app/
   pages/index.vue           página principal: junta formulário, preview e histórico
   layouts/default.vue       cabeçalho, rodapé e botão de tema
-  components/               QrCodeForm, QrCodePreview, QrCodeHistory, QrCodeHistoryCard,
-                            AppToaster e ThemeToggle
-  composables/              useQrCodeGenerator (busca a imagem e controla os estados) e useToast
+  components/               QrCodeForm, QrCodeWifiFields, QrCodeContactFields, QrCodePreview,
+                            QrCodeHistory, QrCodeHistoryCard, AppToaster e ThemeToggle
+  composables/              useQrCodeGenerator (busca a imagem e controla os estados), useToast
+                            e useModelField (campo de um v-model que é objeto)
   stores/qrHistory.ts       store Pinia do histórico
   plugins/                  restaura o histórico do localStorage e acompanha as outras abas
-  utils/                    regras do histórico, acesso ao localStorage, URL do proxy, nome do arquivo
-                            e link compartilhável
+  utils/                    regras do histórico, acesso ao localStorage, URL do proxy, nome do arquivo,
+                            link compartilhável e templates (Wi-Fi, contato, URL)
 server/
   api/qrcode.get.ts         endpoint que faz o proxy para o goQR.me
   utils/goqr-client.ts      chamada ao goQR.me e tratamento dos erros
@@ -91,6 +92,7 @@ Principais decisões:
 - **Separação de camadas.** O estado do histórico fica numa store Pinia. As regras dele (no máximo 10 itens, sem duplicar, descartar dados corrompidos do storage) são funções puras em `app/utils/history.ts`, cobertas por testes, e o acesso ao `localStorage` fica isolado em `app/utils/storage.ts`. O composable `useQrCodeGenerator` cuida da requisição e dos estados (`idle`, `loading`, `success`, `error`). Os componentes só exibem e emitem eventos, e a página faz a ligação entre eles.
 - **Imagem como Blob.** O composable baixa a imagem do proxy e cria uma URL local (`URL.createObjectURL`). Assim o arquivo baixado é exatamente a imagem exibida, o botão "Baixar" usa o atributo `download` com um nome legível (ex.: `qrcode-www-supranet-com-br-300px.png`), e gerar outro QR Code cancela a requisição anterior.
 - **Histórico só no navegador.** Como ele vem do `localStorage`, é renderizado dentro de `<ClientOnly>` e o componente é carregado sob demanda (`LazyQrCodeHistory`), o que evita diferença entre o HTML do servidor e o do cliente. As miniaturas usam o próprio proxy em 120 px com `loading="lazy"`. Clicar num item carrega as opções no formulário e mostra a imagem de novo, sem duplicar o item. Com o app aberto em mais de uma aba, a store escuta o evento `storage` e relê o histórico quando outra aba salva, para uma não gravar por cima da outra.
+- **Templates.** Além do texto livre, o formulário tem URL, Wi-Fi e contato. Cada um tem os seus campos e monta o conteúdo no formato que a câmera do celular reconhece: na URL entra o `https://` se faltar, o Wi-Fi vira `WIFI:T:WPA;S:rede;P:senha;;` (com os caracteres especiais escapados) e o contato vira um vCard 3.0. As regras ficam em funções puras (`app/utils/qrcode-templates.ts`), com testes, e conferi lendo os QR Codes gerados que o conteúdo volta igual. Na legenda, no histórico e no nome do arquivo aparece uma descrição ("Wi-Fi: Escritório", "Contato: Maria Souza") no lugar do texto técnico, para a senha da rede não ficar à mostra. Se o conteúdo vier de fora (histórico ou link) e não for do template aberto, o formulário volta para "Texto" com o conteúdo como ele é.
 - **Link compartilhável.** O link usa na página os mesmos parâmetros do `/api/qrcode` (`/?data=...&size=300&color=...`). Ao abrir, a página lê a query, passa pela mesma validação (o link pode ter sido editado à mão), preenche o formulário já no HTML do servidor e gera a imagem. Depois a query sai da barra de endereço, para um F5 não desfazer o que a pessoa mudou. O QR Code aberto por link não entra no histórico, que guarda só o que a própria pessoa gerou.
 - **Feedback.** Botão com estado de carregamento, avisos (toasts) ao gerar, carregar do histórico, remover ou limpar, erros de validação ao lado de cada campo (com foco no primeiro campo errado) e erro da API no lugar do preview, com o botão "Tentar novamente".
 - **Bun em tudo.** Bun é o gerenciador de pacotes (`bun.lock`), o runtime do servidor de produção (preset `bun` do Nitro, que usa o `Bun.serve`) e o executor dos testes (`bun test`).
@@ -120,7 +122,7 @@ formulário
 
 ## Testes
 
-`bun run test` roda os testes unitários das partes com regra de negócio: a validação das opções, a URL do goQR.me, a URL do proxy, o nome do arquivo de download, as regras do histórico e o link compartilhável. O fluxo na tela (gerar, baixar, histórico, erros, celular) eu conferi no navegador, mas não tem teste automatizado de interface (ver abaixo).
+`bun run test` roda os testes unitários das partes com regra de negócio: a validação das opções, a URL do goQR.me, a URL do proxy, o nome do arquivo de download, as regras do histórico, o link compartilhável e os templates. O fluxo na tela (gerar, baixar, histórico, erros, celular) eu conferi no navegador, mas não tem teste automatizado de interface (ver abaixo).
 
 ## Correções no projeto base
 
@@ -133,4 +135,3 @@ Encontrei dois problemas que não tinham relação com o desafio e corrigi cada 
 
 - **Preferências padrão do usuário** (opcional no enunciado). Faria uma store Pinia com tamanho, formato e cores preferidos, salva no `localStorage` como o histórico, e usaria esses valores como ponto de partida do formulário.
 - **Teste automatizado de interface.** Usaria o Playwright contra o build de produção, cobrindo gerar, baixar, recarregar a página com o histórico e o erro da API (interceptando a rota `/api/qrcode`), e o `@nuxt/test-utils` para testar os componentes isolados.
-- **Templates prontos** (extra sugerido). Seriam formulários pequenos (Wi-Fi, contato) que montam o texto no formato que os leitores de QR Code entendem, como `WIFI:T:WPA;S:rede;P:senha;;`.
