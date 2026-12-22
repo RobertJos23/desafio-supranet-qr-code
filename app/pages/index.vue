@@ -2,16 +2,31 @@
 import type { QrCodeHistoryItem, QrCodeOptions } from '#shared/types/qrcode'
 import { DEFAULT_QR_CODE_OPTIONS } from '#shared/utils/qrcode'
 
+const route = useRoute()
+const router = useRouter()
 const history = useQrHistoryStore()
 const toast = useToast()
 const { status, result, errorMessage, isLoading, generate } = useQrCodeGenerator()
 
-const formOptions = ref<QrCodeOptions>({ ...DEFAULT_QR_CODE_OPTIONS })
+// Página aberta por um link compartilhado (/?data=...): o formulário já nasce preenchido, inclusive no SSR
+const sharedQrCode = parseSharedQrCode(route.query)
+
+const formOptions = ref<QrCodeOptions>({ ...(sharedQrCode?.valid ? sharedQrCode.options : DEFAULT_QR_CODE_OPTIONS) })
 const selectedHistoryId = ref<string | null>(null)
 const previewSection = ref<HTMLElement | null>(null)
 
 // Guarda a última ação para o botão "Tentar novamente" refazer exatamente ela
 let lastAttempt: (() => Promise<void>) | null = null
+
+onMounted(() => {
+  if (!sharedQrCode) return
+
+  if (sharedQrCode.valid) handleOpenShared(sharedQrCode.options)
+  else toast.show('O link aberto tem configurações inválidas, então o QR Code não foi gerado.', 'error')
+
+  // Tira a query da barra de endereço para um F5 depois de mexer no formulário não voltar ao link
+  router.replace({ query: {} })
+})
 
 /** Gera o QR Code com as opções do formulário e salva no histórico quando der certo. */
 async function handleGenerate(options: QrCodeOptions) {
@@ -35,6 +50,29 @@ async function handleSelectHistory(item: QrCodeHistoryItem) {
 
   if (await generate(item.options)) {
     toast.show('QR Code carregado do histórico.', 'info')
+  }
+}
+
+/** Mostra o QR Code de um link compartilhado. Não entra no histórico, que guarda só o que a pessoa gerou. */
+async function handleOpenShared(options: QrCodeOptions) {
+  lastAttempt = () => handleOpenShared(options)
+  scrollToPreview()
+
+  if (await generate(options)) {
+    toast.show('QR Code aberto pelo link compartilhado.', 'info')
+  }
+}
+
+/** Copia um link que abre o app com o QR Code exibido no preview. */
+async function handleShare() {
+  if (!result.value) return
+
+  const url = buildShareUrl(window.location.href, result.value.options)
+  if (await copyToClipboard(url)) {
+    toast.show('Link copiado. Quem abrir vai ver este mesmo QR Code.', 'success')
+  }
+  else {
+    toast.show('Não foi possível copiar o link neste navegador.', 'error')
   }
 }
 
@@ -96,6 +134,7 @@ function scrollToPreview() {
           :result="result"
           :error-message="errorMessage"
           @retry="handleRetry"
+          @share="handleShare"
         />
       </section>
     </div>

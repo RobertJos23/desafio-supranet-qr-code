@@ -10,6 +10,7 @@ const props = defineProps<{
 
 defineEmits<{
   retry: []
+  share: []
 }>()
 
 const FORMAT_LABELS: Record<QrCodeFormat, string> = {
@@ -80,13 +81,18 @@ const altText = computed(() => {
         </div>
       </dl>
 
-      <a
-        :href="result.imageUrl"
-        :download="result.fileName"
-        class="button button--primary preview__download"
-      >
-        Baixar {{ FORMAT_LABELS[result.options.format] }}
-      </a>
+      <div class="preview__actions">
+        <a
+          :href="result.imageUrl"
+          :download="result.fileName"
+          class="button button--primary preview__download"
+        >
+          Baixar {{ FORMAT_LABELS[result.options.format] }}
+        </a>
+        <button type="button" class="button preview__share" @click="$emit('share')">
+          Copiar link
+        </button>
+      </div>
     </template>
 
     <div v-else-if="status === 'loading'" class="preview__state">
@@ -235,7 +241,17 @@ const altText = computed(() => {
   font-weight: 600;
 }
 
-.preview__download {
-  width: min(100%, 16rem);
+.preview__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+/* Lado a lado no desktop; no celular um embaixo do outro, com a mesma largura */
+.preview__actions > .button {
+  flex: 1 1 10rem;
+  max-width: 16rem;
 }
 </style>
