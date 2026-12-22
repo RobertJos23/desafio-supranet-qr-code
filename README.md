@@ -10,8 +10,8 @@ Só precisa do Docker e de internet (para acessar a API do goQR.me).
 
 ```bash
 # 1. Clonar o repositório (ou extrair o .zip) e entrar na pasta
-git clone <url-do-repositório> qr-code-studio
-cd qr-code-studio
+git clone https://github.com/RobertJos23/desafio-supranet-qr-code.git
+cd desafio-supranet-qr-code
 
 # 2. Build da imagem
 docker build -t qr-code-studio .
