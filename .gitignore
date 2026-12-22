@@ -7,14 +7,9 @@
 dist
 .nuxt/
 .node_modules/
-bun.lock 
-
 
 # Node dependencies
 node_modules
-
-# Bun
-bun.lockb
 
 # Logs
 logs
