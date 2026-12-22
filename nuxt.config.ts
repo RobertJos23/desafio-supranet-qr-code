@@ -9,6 +9,8 @@ export default defineNuxtConfig({
     '@nuxt/eslint'
   ],
 
+  css: ['~/assets/css/main.css'],
+
   typescript: {
     strict: true,
     typeCheck: true
@@ -16,11 +18,15 @@ export default defineNuxtConfig({
 
   app: {
     head: {
+      htmlAttrs: { lang: 'pt-BR' },
       title: 'QR Code Studio',
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { name: 'description', content: 'Generate and customize QR codes with ease' }
+        { name: 'description', content: 'Gere QR Codes personalizados a partir de textos e URLs e baixe a imagem.' }
+      ],
+      link: [
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }
       ]
     }
   },
