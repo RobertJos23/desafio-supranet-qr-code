@@ -1,18 +1,36 @@
-# Use Bun official image
-FROM oven/bun:1
+# Versão do Bun fixada para o build ser reproduzível (a mesma usada no desenvolvimento)
+ARG BUN_VERSION=1.5.0
 
-# Set working directory
+FROM oven/bun:${BUN_VERSION} AS base
 WORKDIR /app
 
-# Copy application code
-COPY . .
-
-# Expose port
-EXPOSE 3000
-
-# Set environment variables
+# Desenvolvimento: usado pelo docker-compose.yml (target: dev), com o código montado como volume
+FROM base AS dev
 ENV HOST=0.0.0.0
 ENV PORT=3000
-
-# Install dependencies and start the development server
+COPY . .
+EXPOSE 3000
 CMD ["sh", "-c", "bun install && bun run dev"]
+
+# Dependências: copia só os manifestos para esta camada ficar em cache enquanto o bun.lock não mudar.
+# O --ignore-scripts pula o "nuxt prepare" do postinstall, que precisa do código e já roda no build.
+FROM base AS deps
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile --ignore-scripts
+
+# Build: gera o servidor de produção em .output
+FROM base AS build
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN bun run build
+
+# Produção (estágio padrão do "docker build"): leva só o .output, que já traz o que o servidor usa
+FROM oven/bun:${BUN_VERSION}-slim AS runtime
+WORKDIR /app
+ENV NODE_ENV=production
+ENV HOST=0.0.0.0
+ENV PORT=3000
+COPY --from=build /app/.output ./.output
+USER bun
+EXPOSE 3000
+CMD ["bun", ".output/server/index.mjs"]
