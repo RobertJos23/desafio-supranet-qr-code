@@ -78,9 +78,11 @@ dd {
   margin: 0;
 }
 
+/* height: auto mantém a proporção quando a imagem encolhe para caber na tela */
 img {
   display: block;
   max-width: 100%;
+  height: auto;
 }
 
 button,
