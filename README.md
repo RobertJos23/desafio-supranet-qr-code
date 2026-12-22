@@ -132,6 +132,4 @@ Encontrei dois problemas que não tinham relação com o desafio e corrigi cada 
 1. **`bun run lint` quebrava depois de rodar `bun run typecheck`.** O `nuxt typecheck` gera os tipos num processo separado, que termina logo em seguida, e o `@nuxt/eslint` 0.7 não esperava terminar de gravar o `.nuxt/eslint.config.mjs`. O arquivo ficava vazio, e o lint falhava com `does not provide an export named 'default'` até alguém rodar `dev` ou `build` de novo. A versão 1.x do `@nuxt/eslint` aguarda a gravação, então atualizei o pacote.
 2. **O `bun.lock` estava no `.gitignore`.** Sem o lockfile no repositório, cada instalação pegava as versões mais novas permitidas pelo `package.json`, e o build da imagem podia mudar de um dia para o outro. Agora ele é versionado, e o Dockerfile instala com `--frozen-lockfile`.
 
-## O que ficou de fora
 
-- **Teste automatizado de interface.** Usaria o Playwright contra o build de produção, cobrindo gerar, baixar, recarregar a página com o histórico e o erro da API (interceptando a rota `/api/qrcode`), e o `@nuxt/test-utils` para testar os componentes isolados.
