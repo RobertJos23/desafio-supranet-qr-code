@@ -74,6 +74,7 @@ app/
 server/
   api/qrcode.get.ts         endpoint que faz o proxy para o goQR.me
   utils/goqr-client.ts      chamada ao goQR.me e tratamento dos erros
+  plugins/shutdown.ts       encerra o servidor com Ctrl+C e "docker stop"
 shared/
   types/qrcode.ts           tipos das opções do QR Code e do item de histórico
   utils/qrcode.ts           validação das opções, usada no formulário e no servidor
@@ -90,7 +91,7 @@ Principais decisões:
 - **Histórico só no navegador.** Como ele vem do `localStorage`, é renderizado dentro de `<ClientOnly>` e o componente é carregado sob demanda (`LazyQrCodeHistory`), o que evita diferença entre o HTML do servidor e o do cliente. As miniaturas usam o próprio proxy em 120 px com `loading="lazy"`. Clicar num item carrega as opções no formulário e mostra a imagem de novo, sem duplicar o item.
 - **Feedback.** Botão com estado de carregamento, avisos (toasts) ao gerar, carregar do histórico, remover ou limpar, erros de validação ao lado de cada campo (com foco no primeiro campo errado) e erro da API no lugar do preview, com o botão "Tentar novamente".
 - **Bun em tudo.** Bun é o gerenciador de pacotes (`bun.lock`), o runtime do servidor de produção (preset `bun` do Nitro, que usa o `Bun.serve`) e o executor dos testes (`bun test`).
-- **Docker multi-stage.** As dependências são instaladas com `bun install --frozen-lockfile` numa camada que fica em cache enquanto o `bun.lock` não muda, o build roda num estágio separado e a imagem final (`oven/bun:1.5.0-slim`) leva só a pasta `.output`, rodando com um usuário sem privilégios de root.
+- **Docker multi-stage.** As dependências são instaladas com `bun install --frozen-lockfile` numa camada que fica em cache enquanto o `bun.lock` não muda, o build roda num estágio separado e a imagem final (`oven/bun:1.5.0-slim`) leva só a pasta `.output`, rodando com um usuário sem privilégios de root. Dentro do container o servidor é o processo principal (PID 1), que o Linux não encerra com Ctrl+C nem com `docker stop` se ninguém tratar esses sinais. Como o preset `bun` do Nitro não trata, um plugin do servidor (`server/plugins/shutdown.ts`) faz isso.
 - **Tema claro/escuro** com `@nuxtjs/color-mode`. Segue o tema do sistema até a pessoa escolher um no botão do cabeçalho, e a escolha fica salva.
 
 ## Integração com o goQR.me
