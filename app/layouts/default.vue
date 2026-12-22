@@ -12,6 +12,11 @@
           >
           <span class="brand__name">QR Code Studio</span>
         </NuxtLink>
+
+        <!-- O tema só é conhecido no navegador; renderizar no servidor daria diferença na hidratação -->
+        <ClientOnly>
+          <ThemeToggle />
+        </ClientOnly>
       </div>
     </header>
 

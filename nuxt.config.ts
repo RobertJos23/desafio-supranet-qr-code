@@ -6,10 +6,19 @@ export default defineNuxtConfig({
 
   modules: [
     '@pinia/nuxt',
-    '@nuxt/eslint'
+    '@nuxt/eslint',
+    '@nuxtjs/color-mode'
   ],
 
   css: ['~/assets/css/main.css'],
+
+  // Tema claro/escuro: segue o sistema até o usuário escolher um. A classe vai no <html> (.light ou .dark)
+  colorMode: {
+    preference: 'system',
+    fallback: 'light',
+    classSuffix: '',
+    storageKey: 'qr-code-studio:theme'
+  },
 
   typescript: {
     strict: true,
