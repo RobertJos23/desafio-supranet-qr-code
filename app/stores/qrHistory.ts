@@ -16,6 +16,20 @@ export const useQrHistoryStore = defineStore('qrHistory', () => {
     restored.value = true
   }
 
+  /**
+   * Mantém o histórico igual entre abas. Sem isso, uma aba aberta antes da outra salvar
+   * gravaria a lista antiga por cima na próxima geração, apagando o que a outra salvou.
+   * O evento "storage" só dispara nas outras abas, não na que fez a gravação.
+   */
+  function syncWithOtherTabs() {
+    if (!import.meta.client) return
+
+    window.addEventListener('storage', (event) => {
+      // key null quer dizer que o localStorage inteiro foi limpo
+      if (event.key === STORAGE_KEY || event.key === null) restore()
+    })
+  }
+
   /** Adiciona um QR Code no topo do histórico (sem duplicar) e salva. */
   function add(options: QrCodeOptions): QrCodeHistoryItem {
     const item = createHistoryItem(options)
@@ -43,5 +57,5 @@ export const useQrHistoryStore = defineStore('qrHistory', () => {
     }
   }
 
-  return { items, restored, restore, add, remove, clear }
+  return { items, restored, restore, syncWithOtherTabs, add, remove, clear }
 })
