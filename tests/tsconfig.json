@@ -1,0 +1,9 @@
+{
+  // Os testes rodam no Bun, fora do Nuxt. Herdam a config gerada pelo Nuxt (que traz o alias #shared)
+  // e só trocam os tipos globais pelos do Bun, por causa do "bun:test". Checado no "bun run typecheck".
+  "extends": "../.nuxt/tsconfig.json",
+  "compilerOptions": {
+    "types": ["bun"]
+  },
+  "include": ["./**/*.ts"]
+}

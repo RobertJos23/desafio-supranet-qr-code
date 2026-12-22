@@ -12,7 +12,8 @@
     "start": "bun .output/server/index.mjs",
     "postinstall": "nuxt prepare",
     "lint": "eslint .",
-    "typecheck": "nuxt typecheck"
+    "typecheck": "nuxt typecheck && tsc --noEmit -p tests",
+    "test": "bun test"
   },
   "dependencies": {
     "@nuxt/eslint": "^1.17.0",
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "@nuxt/devtools": "^1.6.4",
+    "@types/bun": "^1.5.0",
     "@types/node": "^22.10.5",
     "typescript": "^5.7.2",
     "vue-tsc": "^2.2.0"
