@@ -16,13 +16,25 @@ export const QR_CODE_SIZE_PRESETS: readonly number[] = [150, 300, 500, 1000]
 
 /**
  * Limites da API do goQR.me: o tamanho vai de 10 a 1000 px nos formatos de imagem e,
- * pela documentação, até 900 caracteres funcionam em qualquer nível de correção.
+ * pela documentação, o conteúdo pode ter até 900 caracteres.
  */
 export const QR_CODE_LIMITS = {
   minSize: 10,
   maxSize: 1000,
   maxDataLength: 900
 } as const
+
+/**
+ * Quantos bytes de conteúdo o goQR.me consegue codificar em cada nível de correção (medido na API).
+ * Acentos e emojis ocupam de 2 a 4 bytes em UTF-8, então 900 caracteres nem sempre cabem.
+ * Quando não cabe, a API não dá erro: devolve com status 200 uma imagem escrita "ERROR".
+ */
+export const QR_CODE_MAX_BYTES: Readonly<Record<QrCodeErrorCorrection, number>> = {
+  L: 2938,
+  M: 2319,
+  Q: 1655,
+  H: 1268
+}
 
 export const DEFAULT_QR_CODE_OPTIONS: Readonly<QrCodeOptions> = {
   data: '',
@@ -46,6 +58,11 @@ export function normalizeHexColor(value: string): string | null {
   const hex = match[1].toLowerCase()
   const fullHex = hex.length === 3 ? [...hex].map(char => char + char).join('') : hex
   return `#${fullHex}`
+}
+
+/** Tamanho do texto em bytes UTF-8, que é como ele vai codificado dentro do QR Code. */
+export function getByteLength(text: string): number {
+  return new TextEncoder().encode(text).length
 }
 
 /** Verifica se o valor é um dos formatos de imagem suportados. */
@@ -102,6 +119,11 @@ export function validateQrCodeOptions(input: QrCodeOptionsInput): QrCodeValidati
   const ecc = isQrCodeErrorCorrection(input.ecc) ? input.ecc : null
   if (!ecc) {
     addError('ecc', 'Nível de correção inválido. Use L, M, Q ou H.')
+  }
+
+  const dataBytes = getByteLength(data)
+  if (ecc && data.trim() && data.length <= QR_CODE_LIMITS.maxDataLength && dataBytes > QR_CODE_MAX_BYTES[ecc]) {
+    addError('data', `O conteúdo ocupa ${dataBytes} bytes e a correção de erro ${ecc} comporta até ${QR_CODE_MAX_BYTES[ecc]} (acentos e emojis ocupam mais). Diminua o texto ou escolha uma correção menor.`)
   }
 
   // As checagens de null repetidas aqui servem só para o TypeScript estreitar os tipos

@@ -1,5 +1,5 @@
 import type { QrCodeOptions } from '#shared/types/qrcode'
-import { buildGoQrUrl } from '#shared/utils/goqr'
+import { buildGoQrUrl, isGoQrErrorImage } from '#shared/utils/goqr'
 
 /** Imagem devolvida pela API do goQR.me. */
 export interface QrCodeImage {
@@ -45,7 +45,19 @@ export async function fetchQrCodeImage(options: QrCodeOptions): Promise<QrCodeIm
     })
   }
 
-  return { body: new Uint8Array(await response.arrayBuffer()), contentType }
+  const body = new Uint8Array(await response.arrayBuffer())
+
+  // A validação já barra o conteúdo grande demais; isto cobre o que ela não conseguir prever
+  if (isGoQrErrorImage(options, contentType, body)) {
+    console.error('[goqr] a API devolveu a imagem de erro no lugar do QR Code')
+    throw createError({
+      statusCode: 400,
+      statusMessage: 'Bad Request',
+      message: 'A API do goQR.me não conseguiu gerar este QR Code. Diminua o conteúdo ou escolha uma correção de erro menor.'
+    })
+  }
+
+  return { body, contentType }
 }
 
 /** Indica se o fetch foi interrompido pelo tempo limite (AbortSignal.timeout). */

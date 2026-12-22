@@ -107,7 +107,7 @@ formulário
 ```
 
 - **Parâmetros:** `data` (conteúdo), `size` (sempre quadrado, `300x300`), `color` e `bgcolor` (hexadecimal sem o `#`), `format` (`png`, `svg`, `jpeg` ou `gif`) e `ecc` (nível de correção de erro: `L`, `M`, `Q` ou `H`). A API também gera EPS, mas deixei de fora porque o navegador não consegue mostrar esse formato.
-- **Limites:** tamanho de 10 a 1000 px e conteúdo de até 900 caracteres, como diz a documentação.
+- **Limites:** tamanho de 10 a 1000 px e conteúdo de até 900 caracteres, como diz a documentação. Além disso, o conteúdo precisa caber em bytes no nível de correção escolhido: medi na API 2938 bytes no L, 2319 no M, 1655 no Q e 1268 no H. Isso importa porque acentos e emojis ocupam de 2 a 4 bytes. Quando não cabe, o goQR.me não devolve erro: responde 200 com uma imagem escrita "ERROR". Por isso a validação confere os bytes, e o servidor ainda reconhece essa imagem (vem sempre em PNG de 200x200) e a transforma num erro 400.
 - **Erros:** todos chegam na tela com uma mensagem em português.
   - opções inválidas: 400, com a lista dos campos que deram problema;
   - o goQR.me respondeu com erro 4xx: 400; erro 5xx ou uma resposta que não é imagem: 502;
