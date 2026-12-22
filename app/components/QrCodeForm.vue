@@ -37,18 +37,40 @@ const eccOptions: { value: QrCodeErrorCorrection, label: string }[] = [
 
 const errors = ref<Partial<Record<keyof QrCodeOptions, string>>>({})
 
+/**
+ * Erro que também deixa de valer quando outro campo muda: o de cores iguais fica na cor do QR Code
+ * e o de conteúdo grande demais depende do nível de correção.
+ */
+const RELATED_ERRORS: Partial<Record<keyof QrCodeOptions, keyof QrCodeOptions>> = {
+  bgColor: 'color',
+  ecc: 'data'
+}
+
 /** Cria um computed de leitura e escrita para um campo das opções, usado no v-model dos inputs. */
 function modelField<K extends keyof QrCodeOptions>(field: K) {
   return computed<QrCodeOptions[K]>({
     get: () => options.value[field],
     set: (value) => {
       options.value = { ...options.value, [field]: value }
-      if (errors.value[field]) {
-        errors.value = { ...errors.value, [field]: undefined }
-      }
     }
   })
 }
+
+// Quando um campo muda, seja digitado ou preenchido de fora (ex.: item do histórico), o erro dele sai da tela
+watch(options, (current, previous) => {
+  const cleared = new Set<keyof QrCodeOptions>()
+  for (const field of Object.keys(current) as (keyof QrCodeOptions)[]) {
+    if (current[field] === previous[field]) continue
+    cleared.add(field)
+    const related = RELATED_ERRORS[field]
+    if (related) cleared.add(related)
+  }
+
+  if (![...cleared].some(field => errors.value[field])) return
+  const remaining = { ...errors.value }
+  for (const field of cleared) remaining[field] = undefined
+  errors.value = remaining
+})
 
 const data = modelField('data')
 const size = modelField('size')
