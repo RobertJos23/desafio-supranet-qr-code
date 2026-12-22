@@ -45,7 +45,14 @@ export async function fetchQrCodeImage(options: QrCodeOptions): Promise<QrCodeIm
     })
   }
 
-  const body = new Uint8Array(await response.arrayBuffer())
+  // A conexão pode cair ou o tempo limite estourar no meio do download da imagem, não só no início
+  let body: Uint8Array
+  try {
+    body = new Uint8Array(await response.arrayBuffer())
+  }
+  catch (error) {
+    throw toConnectionError(error)
+  }
 
   // A validação já barra o conteúdo grande demais; isto cobre o que ela não conseguir prever
   if (isGoQrErrorImage(options, contentType, body)) {

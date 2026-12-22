@@ -80,19 +80,35 @@ async function requestQrCodeImage(options: QrCodeOptions, signal: AbortSignal): 
     response = await fetch(buildQrCodeApiPath(options), { signal })
   }
   catch (error) {
-    if (signal.aborted) throw error
-    throw new Error('Não foi possível falar com o servidor. Verifique sua conexão e tente novamente.', { cause: error })
+    throw toConnectionError(error, signal)
   }
 
   if (!response.ok) {
     throw new Error(await readErrorMessage(response))
   }
 
-  const image = await response.blob()
+  // O download da imagem também pode falhar no meio, depois que o status já chegou
+  let image: Blob
+  try {
+    image = await response.blob()
+  }
+  catch (error) {
+    throw toConnectionError(error, signal)
+  }
+
   if (!image.type.startsWith('image/')) {
     throw new Error(GENERIC_ERROR)
   }
   return image
+}
+
+/**
+ * Troca o erro do navegador (em inglês, como "Failed to fetch") por uma mensagem em português.
+ * Se a requisição foi cancelada por uma geração mais nova, devolve o erro original, que é ignorado.
+ */
+function toConnectionError(error: unknown, signal: AbortSignal): unknown {
+  if (signal.aborted) return error
+  return new Error('Não foi possível falar com o servidor. Verifique sua conexão e tente novamente.', { cause: error })
 }
 
 /** Lê a mensagem amigável que o servidor manda no JSON de erro, com um texto padrão por status. */
