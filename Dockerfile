@@ -30,6 +30,9 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
 ENV PORT=3000
+# O Bun derruba a conexão que fica 10 s sem resposta, o mesmo tempo de espera pelo goQR.me.
+# Com 30 s, o servidor consegue responder com a mensagem de demora (504) antes disso.
+ENV NITRO_BUN_IDLE_TIMEOUT=30
 COPY --from=build /app/.output ./.output
 USER bun
 EXPOSE 3000

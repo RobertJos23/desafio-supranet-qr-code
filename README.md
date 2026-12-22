@@ -36,6 +36,7 @@ Nenhuma é obrigatória, todas têm valor padrão.
 | `HOST` | `0.0.0.0` | Endereço em que o servidor escuta |
 | `NUXT_GOQR_API_URL` | `https://api.qrserver.com/v1/create-qr-code/` | Endpoint do goQR.me que gera os QR Codes |
 | `NUXT_GOQR_TIMEOUT` | `10000` | Tempo máximo, em milissegundos, esperando a resposta do goQR.me |
+| `NITRO_BUN_IDLE_TIMEOUT` | `30` | Segundos que o servidor do Bun espera antes de derrubar uma conexão sem resposta. Precisa ser maior que o `NUXT_GOQR_TIMEOUT`, senão a conexão cai antes de o erro de demora chegar ao navegador |
 
 Exemplo: `docker run -p 3000:3000 -e NUXT_GOQR_TIMEOUT=5000 qr-code-studio`
 

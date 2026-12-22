@@ -9,7 +9,7 @@
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "start": "bun .output/server/index.mjs",
+    "start": "NITRO_BUN_IDLE_TIMEOUT=30 bun .output/server/index.mjs",
     "postinstall": "nuxt prepare",
     "lint": "eslint .",
     "typecheck": "nuxt typecheck && tsc --noEmit -p tests",
